@@ -8,6 +8,14 @@ The detailed development log from before the first public release is kept in
 [docs/internal/development-log.md](docs/internal/development-log.md). From 0.1.0 on, each release's notes are
 written by Release Please from the conventional commits merged since the last one.
 
+## [Unreleased]
+
+### feat/wide-diagrams-zoom
+
+* Mermaid diagrams in the K-Doc view use the full width of the pane, while text keeps the reading width.
+* A zoom button on each diagram opens it in a full-window viewer: mouse-wheel zoom, drag to pan, Fit, 100%,
+  `+` / `-` / `0` / `1` keys, and Esc to close.
+
 ## [0.5.0](https://github.com/K-Tech-Labs-Australia/K-Doc/compare/v0.4.0...v0.5.0) (2026-10-29)
 
 

@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| **Doc Version** | 176 |
-| **Last Updated** | 2026-10-28 |
+| **Doc Version** | 177 |
+| **Last Updated** | 2026-12-01 |
 | **Version** | 0.1.0 (first public release) |
 | **Scope** | **Windows only, for now.** macOS and Linux are deferred, not cancelled: portability discipline stays (NFR-9) and nothing may assume Windows in `@k-doc/core`, but neither is a release target and neither is tested. |
 | **Requirements** | [docs/internal/PRELIM-SPEC.md](docs/internal/PRELIM-SPEC.md) — this document says *how*, that one says *what*; per-requirement status is in [docs/internal/FR-STATUS.md](docs/internal/FR-STATUS.md) |
@@ -6948,6 +6948,20 @@ round-trip contract is untouched and §7's extension triple is not needed. Only 
   hides the `pre` when the class is absent. So the code shows above a live preview exactly while the caret
   is in it. Pressing the mouse on the preview or the error puts the caret at the start of the code.
   `stopEvent` keeps ProseMirror from handling that press itself.
+- **Full pane width.** `TYPOGRAPHY_STYLES` (`packages/app/src/shell/typography.ts`) makes `.kdoc-pane` an
+  inline-size container and gives a top-level `.kdoc-mermaid` `width: 100cqw; margin-left: calc(50% - 50cqw)`,
+  so a diagram spans the pane while the text column keeps `--kdoc-reading-width`. Diagrams inside lists and
+  quotes stay in their column.
+- **Zoom viewer.** Once a block has drawn, its preview shows a `button.kdoc-mermaid-zoom` (`MERMAID_ZOOM_CLASS`,
+  visible on hover or keyboard focus). Its mousedown is stopped so it does not open the code; its click calls
+  `CodeBlockViewOptions.openDiagram` (default `openDiagramViewer`) with the last good SVG.
+  `packages/editor/src/diagrams/diagram-viewer.ts` builds a fixed full-window `div.kdoc-diagram-viewer`
+  (`role="dialog"`) on `document.body`: the SVG as an `<img>` data URI sized from its `viewBox` (`svgSize`),
+  moved by a CSS `translate() scale()` transform. The pure helpers `clampScale` (0.1–16), `fitTransform`,
+  `centredTransform` and `zoomAt` (keeps the point under the cursor fixed) do the maths. Wheel zooms, pointer
+  drag pans, double-click zooms ×2, the toolbar and keys `+ - 0 1` step, fit and reset, Esc closes and gives
+  focus back. A window resize refits only while the user has not zoomed or panned. One viewer is open at a
+  time. `DIAGRAM_VIEWER_STYLES` is added to the shell's stylesheet. Exports are unchanged (no script).
 - **Export and print.** `packages/core/src/render/diagram-images.ts` (`mermaidSources`, `applyDiagramImages`)
   is pure mdast: it collects each distinct Mermaid source and, in a `structuredClone`, swaps each one that was
   drawn for a paragraph holding an image. `packages/app/src/files/diagram-export.ts` `drawDiagrams` renders

@@ -11,8 +11,8 @@
  *   - applyTypography: Binds appearance settings and zoom level to CSS custom properties on a root DOM element.
  * @dataflow AppearanceSettings & zoom level -> clampZoom / readingWidthRem / quoteFontFamily -> CSS custom properties -> root.style.
  * @controlflow Parse settings -> quote font families defensively -> calculate effective font size and reading width -> apply CSS custom properties to root element.
- * @version 2
- * @date 2026-09-16
+ * @version 3
+ * @date 2026-12-01
  */
 
 import type { AppearanceSettings } from '@k-doc/config';
@@ -329,6 +329,8 @@ export function applyTypography(
  *
  * The Source pane deliberately shares the size and line height but not the reading width,
  * because a wrapped code line that stops mid-pane is harder to scan than one that uses the full width.
+ *
+ * Top-level Mermaid diagrams are the exception to the reading width: they span the whole pane.
  */
 export const TYPOGRAPHY_STYLES: string = `
 /* The Source pane deliberately shares the size and line height but not the reading width,
@@ -343,6 +345,19 @@ export const TYPOGRAPHY_STYLES: string = `
 .kdoc-pane .ProseMirror {
   max-width: var(--kdoc-reading-width, 42rem);
   margin: 0 auto;
+}
+
+/* The pane is a size container so a diagram can measure it (cqw = 1% of the pane's content width). */
+.kdoc-pane {
+  container-type: inline-size;
+}
+
+/* Top-level diagrams break out of the text column to the pane's full width: text keeps the reading
+   width, a wide diagram gets the room it needs. The column is centred, so 50% - 50cqw moves the
+   block's left edge to the pane's; in a pane narrower than the column that offset is 0. */
+.kdoc-pane .ProseMirror > .kdoc-mermaid {
+  width: 100cqw;
+  margin-left: calc(50% - 50cqw);
 }
 
 /* Density (FR-14.13). These selectors are one class more specific than the shell's own

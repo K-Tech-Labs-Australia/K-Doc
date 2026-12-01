@@ -259,6 +259,8 @@ graph TD
 
 In the K-Doc view you see only the diagram. Click it, or move the caret into it, to show its code above a preview that redraws as you type. Move the caret out of the block to show the diagram alone again.
 
+A diagram uses the full width of the page, even when your reading width (Settings → Appearance) keeps the text narrower. To look closer, point at the diagram and click the ⤢ button in its top-right corner. The diagram opens in a full-window viewer: scroll the mouse wheel to zoom in or out where the pointer is, drag to move around, and use **Fit** or **100%** in the toolbar (or the `0` and `1` keys, and `+` and `-` to zoom). Press Esc or × to close it.
+
 If the code has a mistake, Mermaid's message appears under the diagram, and the last diagram that worked stays in place until you fix it. Diagrams follow the light or dark theme. The file keeps the code block exactly as you wrote it, so other Markdown tools can read it.
 
 ## Write maths
