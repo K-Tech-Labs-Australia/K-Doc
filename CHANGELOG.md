@@ -8,6 +8,18 @@ The detailed development log from before the first public release is kept in
 [docs/internal/development-log.md](docs/internal/development-log.md). From 0.1.0 on, each release's notes are
 written by Release Please from the conventional commits merged since the last one.
 
+## [0.6.0](https://github.com/K-Tech-Labs-Australia/K-Doc/compare/v0.5.0...v0.6.0) (2026-12-01)
+
+
+### Features
+
+* **editor:** Widen Mermaid diagrams to the pane and add a zoom viewer ([#17](https://github.com/K-Tech-Labs-Australia/K-Doc/issues/17)) ([e1d1002](https://github.com/K-Tech-Labs-Australia/K-Doc/commit/e1d1002dd06f29ad3de6466a07c0319ffd69a7a7))
+
+
+### Bug Fixes
+
+* **deps:** Bump cookie and url to clear RUSTSEC-2026-0594 and 0592 ([#18](https://github.com/K-Tech-Labs-Australia/K-Doc/issues/18)) ([5fc937a](https://github.com/K-Tech-Labs-Australia/K-Doc/commit/5fc937ab863cc23e97285d9160157f971cacf402))
+
 ## [Unreleased]
 
 ### feat/wide-diagrams-zoom
