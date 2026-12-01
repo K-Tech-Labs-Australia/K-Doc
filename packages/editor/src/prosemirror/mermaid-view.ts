@@ -1,16 +1,16 @@
 /**
  * @file mermaid-view.ts
- * @purpose ProseMirror node view for code blocks that renders Mermaid diagrams with live editing, debounced rendering, and caret focus tracking.
+ * @purpose ProseMirror node view for code blocks that renders Mermaid diagrams with live editing, debounced rendering, and caret focus tracking. Each drawn diagram has a zoom button that opens it in the full-window diagram viewer.
  * @inputs ProseMirror EditorState instances, Transactions, codeBlock document nodes, and CodeBlockViewOptions containing diagram renderer and debounce configurations.
  * @outputs Mermaid node views, PlainCodeBlockView fallback instances, Mermaid focus decoration plugin, and CSS styling rules.
  * @functions
  *   - mermaidBlockAt: Locates the document range of the Mermaid code block encompassing the current selection, if any.
  *   - createMermaidFocusPlugin: Creates a ProseMirror plugin that decorates the active Mermaid block with an editing class.
  *   - createCodeBlockNodeView: Creates a NodeViewConstructor rendering Mermaid blocks as interactive diagrams and other blocks as plain code.
- * @dataflow Document codeBlock nodes & user input -> MermaidView / PlainCodeBlockView -> DiagramRenderer.render -> SVG data URI -> img.src; selection changes -> createMermaidFocusPlugin -> MERMAID_EDITING_CLASS decoration.
+ * @dataflow Document codeBlock nodes & user input -> MermaidView / PlainCodeBlockView -> DiagramRenderer.render -> SVG data URI -> img.src; selection changes -> createMermaidFocusPlugin -> MERMAID_EDITING_CLASS decoration; zoom button click -> openDiagram(doc, last good SVG).
  * @controlflow Mount node view -> schedule initial render on visibility/intersection -> debounce redraw on text edit -> update preview and error state; track caret position via plugin to toggle editing mode.
- * @version 2
- * @date 2026-10-30
+ * @version 3
+ * @date 2026-12-01
  */
 
 import { NodeSelection, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
@@ -20,12 +20,16 @@ import type { EditorView, NodeView, NodeViewConstructor, ViewMutationRecord } fr
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { isMermaidLanguage, svgToDataUri } from '../diagrams/mermaid-renderer.js';
 import type { DiagramRenderer, DiagramTheme } from '../diagrams/mermaid-renderer.js';
+import { openDiagramViewer } from '../diagrams/diagram-viewer.js';
 
 /** Class name applied to the active Mermaid block node view while editing. */
 export const MERMAID_EDITING_CLASS = 'kdoc-mermaid-editing';
 
 /** Class name applied to the Mermaid block container when diagram rendering fails. */
 export const MERMAID_INVALID_CLASS = 'kdoc-mermaid-invalid';
+
+/** Class name of the button on a drawn diagram that opens it in the zoom viewer. */
+export const MERMAID_ZOOM_CLASS = 'kdoc-mermaid-zoom';
 
 /** Debounce pause in milliseconds after the last keystroke before redrawing the diagram. */
 export const MERMAID_DEBOUNCE_MS = 300; // pause after the last keystroke before redrawing
@@ -40,6 +44,8 @@ export const mermaidFocusPluginKey: PluginKey<DecorationSet> = new PluginKey<Dec
 export interface CodeBlockViewOptions {
   readonly render: DiagramRenderer;
   readonly debounceMs?: number;
+  /** Opens a drawn diagram for zooming. Defaults to the full-window viewer; tests pass a stub. */
+  readonly openDiagram?: (doc: Document, svg: string) => void;
 }
 
 /**
@@ -240,12 +246,14 @@ class MermaidView implements NodeView {
   private readonly image: HTMLImageElement;
   private readonly status: HTMLElement;
   private readonly error: HTMLElement;
+  private readonly zoom: HTMLButtonElement;
   private node: ProseMirrorNode;
   private readonly options: CodeBlockViewOptions;
   private source: string;
   private drawnSource: string | null = null;
   private drawnTheme: DiagramTheme | null = null;
   private drawnBackground: string | undefined = undefined;
+  private lastSvg: string | null = null;
   private visible: boolean;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
@@ -306,7 +314,16 @@ class MermaidView implements NodeView {
     status.textContent = 'Drawing diagram…';
     this.status = status;
 
-    preview.append(image, status);
+    const zoom = doc.createElement('button');
+    zoom.type = 'button';
+    zoom.className = MERMAID_ZOOM_CLASS;
+    zoom.title = 'Open diagram full screen';
+    zoom.setAttribute('aria-label', 'Open diagram full screen');
+    zoom.textContent = '⤢';
+    zoom.hidden = true;
+    this.zoom = zoom;
+
+    preview.append(image, status, zoom);
 
     const error = doc.createElement('div');
     error.className = 'kdoc-mermaid-error';
@@ -343,6 +360,23 @@ class MermaidView implements NodeView {
 
     preview.addEventListener('mousedown', onPress);
     error.addEventListener('mousedown', onPress);
+
+    // The zoom button must not open the code: stop its press before the preview's handler sees it.
+    zoom.addEventListener('mousedown', (event: MouseEvent): void => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    zoom.addEventListener('click', (event: MouseEvent): void => {
+      event.preventDefault();
+      event.stopPropagation();
+      // Check if a diagram has been drawn; before the first good drawing there is nothing to zoom.
+      if (this.lastSvg === null) {
+        return;
+      } else {
+        // A drawing exists: open it in the viewer (or the stub the options supply).
+      }
+      (this.options.openDiagram ?? openDiagramViewer)(doc, this.lastSvg);
+    });
 
     // Check if IntersectionObserver is supported in the current window context.
     if (win !== null && win.IntersectionObserver !== undefined) {
@@ -507,6 +541,9 @@ class MermaidView implements NodeView {
       this.error.hidden = true;
       this.error.textContent = '';
       this.dom.classList.remove(MERMAID_INVALID_CLASS);
+      // Remember the last good picture so its zoom button stays usable even if a later draw fails.
+      this.lastSvg = result.svg;
+      this.zoom.hidden = false;
     } else {
       // Rendering failed: show error message and mark outer container as invalid.
       // The last good picture, if any, stays above the message.
@@ -668,6 +705,7 @@ export const MERMAID_VIEW_STYLES: string = `
 }
 
 .kdoc-mermaid-preview {
+  position: relative;
   text-align: center;
   padding: 8px 0;
   cursor: pointer;
@@ -705,6 +743,34 @@ export const MERMAID_VIEW_STYLES: string = `
 }
 
 .kdoc-mermaid-error[hidden] {
+  display: none;
+}
+
+.kdoc-mermaid-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--kdoc-color-border, #d0d7de);
+  border-radius: 6px;
+  background: var(--kdoc-color-background-elevated, #ffffff);
+  color: var(--kdoc-color-text, #24292f);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+/* The button shows while the pointer is over the diagram, or when it has keyboard focus. */
+.kdoc-mermaid-preview:hover .kdoc-mermaid-zoom,
+.kdoc-mermaid-zoom:focus-visible {
+  opacity: 1;
+}
+
+.kdoc-mermaid-zoom[hidden] {
   display: none;
 }
 `;
